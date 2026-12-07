@@ -27,11 +27,6 @@ const METRICS = [
 // Whole numbers render plainly; fractional readings get one decimal.
 const fmt = (v) => (Number.isInteger(v) ? `${v}` : v.toFixed(1));
 
-// Revolution time at full duty (ms) and the slowest spin we still animate. Duration
-// scales as FULL_SPEED_MS / duty, so higher duty -> shorter period -> faster spin.
-const FULL_SPEED_MS = 700;
-const SLOWEST_MS = 6000;
-
 const VentIndicator = GObject.registerClass(
 class VentIndicator extends PanelMenu.Button {
     _init(iconPath) {
@@ -49,8 +44,6 @@ class VentIndicator extends PanelMenu.Button {
             style_class: 'system-status-icon vent-icon',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        // Rotate about the icon's center so it spins in place like a fan.
-        this._icon.set_pivot_point(0.5, 0.5);
 
         this._label = new St.Label({
             text: '…',
@@ -127,7 +120,6 @@ class VentIndicator extends PanelMenu.Button {
         this._label.remove_style_class_name('vent-dim');
         this._label.text =
             `${dutyPct}%  ·  ${metric} ${Math.round(current)}/${Math.round(setpoint)}`;
-        this._setSpin(duty);
 
         for (const m of METRICS) {
             const row = this._metricRows[m.key];
@@ -145,40 +137,11 @@ class VentIndicator extends PanelMenu.Button {
     _renderError() {
         this._label.add_style_class_name('vent-dim');
         this._label.text = '—';
-        this._setSpin(0);
         for (const m of METRICS) {
             const row = this._metricRows[m.key];
             row.label.text = `${m.label}: —`;
             row.setOrnament(PopupMenu.Ornament.NONE);
         }
-    }
-
-    // Map duty cycle to spin speed. At/near zero the fan is off, so freeze it upright;
-    // otherwise scale the revolution period inversely with duty (clamped to SLOWEST_MS).
-    // The spin is a repeating property transition on the icon itself: Clutter interpolates
-    // the angle entirely on the C side (a per-frame JS callback would churn GJS heap
-    // garbage indefinitely), and the actor tears the transition down with itself.
-    _setSpin(duty) {
-        if (!duty || duty <= 0.01) {
-            this._icon.remove_transition('spin');
-            this._icon.rotation_angle_z = 0;
-            return;
-        }
-        const duration = Math.round(Math.min(SLOWEST_MS, FULL_SPEED_MS / duty));
-        const spin = this._icon.get_transition('spin');
-        if (spin) {
-            spin.set_duration(duration);
-            return;
-        }
-        const transition = new Clutter.PropertyTransition({
-            property_name: 'rotation-angle-z',
-            duration,
-            repeat_count: -1,
-            progress_mode: Clutter.AnimationMode.LINEAR,
-        });
-        transition.set_from(0);
-        transition.set_to(360);
-        this._icon.add_transition('spin', transition);
     }
 
     destroy() {

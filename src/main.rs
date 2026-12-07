@@ -22,7 +22,7 @@ impl AirQualityTarget {
         match self {
             AirQualityTarget::Co2 => 700.0,
             AirQualityTarget::Pm02 => 6.0,
-            AirQualityTarget::Tvoc => 50.0,
+            AirQualityTarget::Tvoc => 300.0,
             AirQualityTarget::Nox => 10.0,
         }
     }
